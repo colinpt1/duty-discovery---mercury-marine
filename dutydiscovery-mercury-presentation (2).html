@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DutyDiscovery | Mercury Marine Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold: #B8952A;
+    --gold-light: #D4AF50;
+    --gold-dim: rgba(184,149,42,0.15);
+    --black: #0D0D0D;
+    --surface: #141414;
+    --card: #1C1C1C;
+    --border: rgba(184,149,42,0.25);
+    --text: #E8E2D6;
+    --muted: #888880;
+    --font-display: 'Playfair Display', serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--black);
+    color: var(--text);
+    font-family: var(--font-body);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 44px;
+    background: rgba(13,13,13,0.95);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+  }
+  #topbar .brand {
+    font-family: var(--font-display);
+    font-size: 14px;
+    color: var(--gold);
+    letter-spacing: 0.08em;
+  }
+  #topbar .client {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+  #topbar .counter {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* ── SLIDE CONTAINER ── */
+  #deck {
+    position: fixed;
+    top: 44px; bottom: 40px; left: 0; right: 0;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 48px 64px;
+    opacity: 0;
+    transform: translateX(60px);
+    transition: opacity 0.45s cubic-bezier(.4,0,.2,1), transform 0.45s cubic-bezier(.4,0,.2,1);
+    pointer-events: none;
+  }
+  .slide.active {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: all;
+  }
+  .slide.exit {
+    opacity: 0;
+    transform: translateX(-60px);
+    pointer-events: none;
+  }
+
+  /* ── BOTTOM BAR ── */
+  #bottombar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 40px;
+    background: rgba(13,13,13,0.95);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+  }
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #333;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+  }
+  .dot.active { background: var(--gold); transform: scale(1.4); }
+  #nav-hint {
+    position: absolute;
+    right: 24px;
+    font-size: 11px;
+    color: #444;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── ARROWS ── */
+  .nav-arrow {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px; height: 44px;
+    border: 1px solid var(--border);
+    background: rgba(28,28,28,0.8);
+    color: var(--muted);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    z-index: 100;
+    font-size: 18px;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+    border-radius: 2px;
+  }
+  .nav-arrow:hover { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
+  #prev { left: 16px; }
+  #next { right: 16px; }
+
+  /* ── TYPOGRAPHY HELPERS ── */
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .display {
+    font-family: var(--font-display);
+    font-size: clamp(36px, 5vw, 64px);
+    font-weight: 700;
+    line-height: 1.05;
+    color: var(--text);
+  }
+  .subtitle {
+    font-size: 15px;
+    color: var(--muted);
+    margin-top: 16px;
+    line-height: 1.6;
+    max-width: 560px;
+    text-align: center;
+  }
+  .gold { color: var(--gold); }
+  .mono { font-family: var(--font-mono); }
+
+  /* ── DIVIDER ── */
+  .rule {
+    width: 48px; height: 2px;
+    background: var(--gold);
+    margin: 24px auto;
+  }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    width: 100%;
+    max-width: 860px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 28px 24px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--gold);
+  }
+  .kpi-value {
+    font-family: var(--font-display);
+    font-size: clamp(28px, 3.5vw, 44px);
+    font-weight: 700;
+    color: var(--gold);
+    line-height: 1;
+  }
+  .kpi-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* ── ENTRY CARD ── */
+  .entry-card {
+    width: 100%;
+    max-width: 860px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .entry-header {
+    background: rgba(184,149,42,0.08);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 28px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .entry-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    background: var(--gold);
+    color: var(--black);
+    padding: 3px 9px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    flex-shrink: 0;
+  }
+  .entry-title {
+    font-family: var(--font-display);
+    font-size: 17px;
+    color: var(--text);
+    flex: 1;
+  }
+  .entry-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .entry-meta {
+    padding: 20px 28px;
+    border-right: 1px solid var(--border);
+  }
+  .entry-rationale {
+    padding: 20px 28px;
+    font-size: 13px;
+    color: #A09888;
+    line-height: 1.75;
+  }
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 13px;
+  }
+  .meta-row:last-child { border-bottom: none; }
+  .meta-key { color: var(--muted); }
+  .meta-val { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+  .meta-val.highlight { color: var(--gold); font-weight: 500; font-size: 14px; }
+  .hts-arrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+  .hts-old { color: var(--muted); text-decoration: line-through; }
+  .hts-new { color: var(--gold); }
+  .arr { color: var(--gold); }
+
+  /* ── SLIDE 1: COVER ── */
+  #slide-1 { text-align: center; }
+
+  /* ── AUDIT BREAKDOWN GRID ── */
+  .audit-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    max-width: 780px;
+    width: 100%;
+    margin: 20px 0 28px;
+  }
+  .audit-cell {
+    aspect-ratio: 1;
+    border: 1px solid var(--border);
+    background: var(--card);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    position: relative;
+    transition: border-color 0.2s;
+  }
+  .audit-cell.error {
+    border-color: var(--gold);
+    background: rgba(184,149,42,0.07);
+    color: var(--gold);
+  }
+  .audit-cell.error::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--gold);
+  }
+  .audit-cell .cell-num {
+    font-size: 16px;
+    font-weight: 500;
+    color: inherit;
+  }
+  .audit-cell .cell-status {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .audit-cell.error .cell-status { color: var(--gold); }
+  .audit-legend {
+    display: flex;
+    gap: 28px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+  .legend-dot.error {
+    border-color: var(--gold);
+    background: rgba(184,149,42,0.07);
+  }
+
+  /* ── METHODOLOGY ── */
+  .method-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    max-width: 800px;
+    width: 100%;
+    margin-top: 8px;
+  }
+  .method-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 24px 20px;
+  }
+  .method-num {
+    font-family: var(--font-display);
+    font-size: 36px;
+    color: var(--gold-dim);
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 12px;
+    color: var(--gold);
+    opacity: 0.3;
+  }
+  .method-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+    letter-spacing: 0.03em;
+  }
+  .method-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.65;
+  }
+
+  /* ── SLIDE 6: NEXT STEPS ── */
+  .steps-list {
+    max-width: 640px;
+    width: 100%;
+    margin-top: 8px;
+  }
+  .step-item {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    padding: 18px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .step-item:last-child { border-bottom: none; }
+  .step-circle {
+    width: 32px; height: 32px;
+    border: 1px solid var(--gold);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--gold);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .step-text strong {
+    display: block;
+    font-size: 14px;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .step-text span {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* ── SLIDE 7: CLOSE ── */
+  #slide-7 { text-align: center; }
+  .contact-block {
+    margin-top: 32px;
+    padding: 28px 40px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 2;
+  }
+  .contact-block a { color: var(--gold); text-decoration: none; }
+
+  /* ── EDIT MODE ── */
+  [contenteditable="true"] {
+    outline: none;
+    border-bottom: 1px dashed rgba(184,149,42,0.4);
+    cursor: text;
+  }
+  #edit-badge {
+    position: fixed;
+    top: 56px; right: 16px;
+    font-size: 10px;
+    font-family: var(--font-mono);
+    color: var(--gold);
+    background: var(--gold-dim);
+    border: 1px solid var(--border);
+    padding: 3px 9px;
+    letter-spacing: 0.1em;
+    z-index: 200;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  #edit-badge.visible { opacity: 1; }
+
+  /* ── SCAN LINE TEXTURE ── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 500;
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="brand">DutyDiscovery</div>
+  <div class="client">Mercury Marine · HTS Misclassification Analysis</div>
+  <div class="counter" id="counter">1 / 6</div>
+</div>
+
+<div id="edit-badge">EDIT MODE</div>
+
+<!-- DECK -->
+<div id="deck">
+
+  <!-- SLIDE 1: COVER -->
+  <div class="slide active" id="slide-1">
+    <div class="eyebrow">Confidential · April 2026</div>
+    <div class="display" contenteditable="true">HTS Misclassification<br><span class="gold">Recovery Analysis</span></div>
+    <div class="rule"></div>
+    <div class="subtitle" contenteditable="true">Customs duty recovery opportunity identified through HTS reclassification audit of Mercury Marine import entries — no-recovery, no-fee basis.</div>
+  </div>
+
+  <!-- SLIDE 2: SUMMARY -->
+  <div class="slide" id="slide-2">
+    <div class="eyebrow">Executive Summary</div>
+    <div class="display" style="text-align:center;font-size:clamp(28px,3vw,42px);margin-bottom:32px;" contenteditable="true">$4,484.65 in Recoverable Duties<br><span style="font-size:0.55em;color:var(--muted);">Identified Across 15 Entry Packets</span></div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);max-width:960px;">
+      <div class="kpi">
+        <div class="kpi-value" contenteditable="true">15</div>
+        <div class="kpi-label">Entry Packets Analyzed</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-value" contenteditable="true">4</div>
+        <div class="kpi-label">Errors Found</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-value" contenteditable="true">$4,484</div>
+        <div class="kpi-label">Recoverable Duties</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-value" contenteditable="true">26.7%</div>
+        <div class="kpi-label">Error Rate</div>
+      </div>
+    </div>
+    <div class="subtitle" style="margin-top:20px;" contenteditable="true">4 of 15 entry packets contained HTS misclassifications. 3.1% recovery rate on $144,329 in reviewed duty spend. All recoveries pursued via post-entry amendment filed with CBP.</div>
+  </div>
+
+  <!-- SLIDE 3: METHODOLOGY -->
+
+  <div class="slide" id="slide-3">
+    <div class="eyebrow">How It Works</div>
+    <div class="display" style="font-size:clamp(26px,3vw,38px);text-align:center;margin-bottom:28px;">Our Process</div>
+    <div class="method-grid">
+      <div class="method-card">
+        <div class="method-num">01</div>
+        <div class="method-title">Data Collection</div>
+        <div class="method-desc" contenteditable="true">We obtain import entry data and part-level descriptions. No operational lift required from your team during this phase.</div>
+      </div>
+      <div class="method-card">
+        <div class="method-num">02</div>
+        <div class="method-title">HTS Audit</div>
+        <div class="method-desc" contenteditable="true">Each entry is reviewed against HTSUS headings, GRI rules, section notes, and CROSS rulings. Misclassifications are flagged with proposed corrections.</div>
+      </div>
+      <div class="method-card">
+        <div class="method-num">03</div>
+        <div class="method-title">CBP Amendment</div>
+        <div class="method-desc" contenteditable="true">We file post-entry amendments with CBP on your behalf within the 300-day lookback window. Refunds are collected at 50% contingency — no recovery, no fee.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 4: ENTRY 2 — ECM -->
+  <div class="slide" id="slide-4">
+    <div class="eyebrow">Recovery Opportunity · Entry 2</div>
+    <div class="entry-card">
+      <div class="entry-header">
+        <span class="entry-num">ENTRY 2</span>
+        <span class="entry-title" contenteditable="true">ECM 115 SeaPro Engine Control Module · Part 8M0168129 · COO: Mexico</span>
+      </div>
+      <div class="entry-body">
+        <div class="entry-meta">
+          <div class="meta-row">
+            <span class="meta-key">Declared HTS</span>
+            <span class="meta-val" contenteditable="true">8543.70.98.60</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Proposed HTS</span>
+            <span class="meta-val gold" contenteditable="true">9032.89.60.85</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Original Rate</span>
+            <span class="meta-val" contenteditable="true">27.6%</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Corrected Rate</span>
+            <span class="meta-val" contenteditable="true">0% (USMCA) / 11.7%</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Duties Paid</span>
+            <span class="meta-val" contenteditable="true">$33.43</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Recoverable</span>
+            <span class="meta-val highlight" contenteditable="true">$33.43</span>
+          </div>
+        </div>
+        <div class="entry-rationale" contenteditable="true">
+          This electronic control module manages fuel injection, ignition timing, and diagnostics for Mercury Marine outboard engines — functioning as a programmable engine management computer.<br><br>
+          Section XVII Note 2(f) explicitly excludes electrical machinery from being classified as vessel parts. Section XVI Note 2(a) then directs it to its own Chapter 85/90 heading. CROSS rulings NY B81443 and NY A80052 both classify comparable engine control modules under 9032.89 as automatic regulating instruments.<br><br>
+          <span style="color:var(--gold);font-family:var(--font-mono);font-size:11px;">→ 9032.89.60.85: Automatic regulating/controlling instruments — Other</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 5: ENTRY 15 — COMPRESSION LIMITER -->
+  <div class="slide" id="slide-5">
+    <div class="eyebrow">Recovery Opportunity · Entry 15</div>
+    <div class="entry-card">
+      <div class="entry-header">
+        <span class="entry-num">ENTRY 15</span>
+        <span class="entry-title" contenteditable="true">Compression Limiter · Part 8M0088187 · COO: Taiwan</span>
+      </div>
+      <div class="entry-body">
+        <div class="entry-meta">
+          <div class="meta-row">
+            <span class="meta-key">Declared HTS</span>
+            <span class="meta-val" contenteditable="true">7326.90.86.88</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Proposed HTS</span>
+            <span class="meta-val gold" contenteditable="true">8409.99.99.90</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Original Rate</span>
+            <span class="meta-val" contenteditable="true">22.9%</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Corrected Rate</span>
+            <span class="meta-val" contenteditable="true">20%</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Duties Paid</span>
+            <span class="meta-val" contenteditable="true">$4,044.24</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-key">Recoverable</span>
+            <span class="meta-val highlight" contenteditable="true">$512.15</span>
+          </div>
+        </div>
+        <div class="entry-rationale" contenteditable="true">
+          Steel compression limiters and inserts entered as general-use steel articles under Chapter 73. These are engine-dedicated components for Mercury Marine outboard motors.<br><br>
+          Section XVI Note 2(b) and Section XV Note 2 together direct classification to heading 8409 — these are not parts of general use. CROSS ruling N201327 confirms comparable engine hardware belongs under 8409.<br><br>
+          <span style="color:var(--gold);font-family:var(--font-mono);font-size:11px;">→ 8409.99.99.90: Parts for engines of heading 8407/8408 — Other</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 6: NEXT STEPS -->
+  <div class="slide" id="slide-6">
+    <div class="eyebrow">Path Forward</div>
+    <div class="display" style="font-size:clamp(28px,3vw,42px);text-align:center;margin-bottom:28px;">Next Steps</div>
+    <div class="steps-list">
+      <div class="step-item">
+        <div class="step-circle">1</div>
+        <div class="step-text">
+          <strong>Sign Power of Attorney</strong>
+          <span>Authorizes DutyDiscovery to file post-entry amendments with CBP on your behalf. One-time, entry-specific authorization.</span>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-circle">2</div>
+        <div class="step-text">
+          <strong>Full Entry Review</strong>
+          <span>We expand the audit across your full 300-day entry history to identify all reclassifiable opportunities beyond this sample.</span>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-circle">3</div>
+        <div class="step-text">
+          <strong>CBP Amendment Filing</strong>
+          <span>We prepare and file all amendments. No operational lift required from Mercury Marine during this process.</span>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-circle">4</div>
+        <div class="step-text">
+          <strong>Refund Collection</strong>
+          <span>CBP issues refunds directly. DutyDiscovery invoices at 50% of recovered duties — zero fee if no recovery is made.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+</div>
+
+<!-- BOTTOM BAR -->
+<div id="bottombar">
+  <div id="dots"></div>
+  <div id="nav-hint">← → to navigate</div>
+</div>
+
+<!-- ARROWS -->
+<div class="nav-arrow" id="prev">&#8592;</div>
+<div class="nav-arrow" id="next">&#8594;</div>
+
+<script>
+  const TOTAL = 6;
+  let current = 1;
+  let transitioning = false;
+
+  const counter = document.getElementById('counter');
+  const dotsEl = document.getElementById('dots');
+  const editBadge = document.getElementById('edit-badge');
+
+  // Build dots
+  dotsEl.style.display = 'flex';
+  dotsEl.style.gap = '10px';
+  for (let i = 1; i <= TOTAL; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 1 ? ' active' : '');
+    d.addEventListener('click', () => goTo(i));
+    dotsEl.appendChild(d);
+  }
+
+  function getSlide(n) { return document.getElementById('slide-' + n); }
+
+  function goTo(n) {
+    if (n === current || transitioning || n < 1 || n > TOTAL) return;
+    transitioning = true;
+
+    const from = getSlide(current);
+    const to = getSlide(n);
+
+    from.classList.remove('active');
+    from.classList.add('exit');
+    to.classList.add('active');
+
+    setTimeout(() => {
+      from.classList.remove('exit');
+      transitioning = false;
+    }, 460);
+
+    current = n;
+    counter.textContent = current + ' / ' + TOTAL;
+    document.querySelectorAll('.dot').forEach((d, i) => {
+      d.classList.toggle('active', i + 1 === current);
+    });
+  }
+
+  document.getElementById('prev').addEventListener('click', () => goTo(current - 1));
+  document.getElementById('next').addEventListener('click', () => goTo(current + 1));
+
+  document.addEventListener('keydown', e => {
+    if (e.target.isContentEditable) return;
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goTo(current + 1); }
+    if (e.key === 'ArrowLeft') goTo(current - 1);
+  });
+
+  // Edit mode indicator
+  document.querySelectorAll('[contenteditable]').forEach(el => {
+    el.addEventListener('focus', () => editBadge.classList.add('visible'));
+    el.addEventListener('blur', () => editBadge.classList.remove('visible'));
+  });
+
+  // Touch/swipe
+  let touchX = null;
+  document.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 50) goTo(current + (dx < 0 ? 1 : -1));
+    touchX = null;
+  });
+</script>
+</body>
+</html>
