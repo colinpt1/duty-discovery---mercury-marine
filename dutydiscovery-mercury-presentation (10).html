@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DutyDiscovery | Mercury Marine</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #000;
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  height: 100vh;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ── CHROME ── */
+#counter {
+  position: fixed;
+  top: 16px; right: 20px;
+  background: #111;
+  border: 1px solid #333;
+  color: #fff;
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  z-index: 100;
+}
+
+/* ── SLIDES ── */
+#deck { position: fixed; inset: 0; }
+
+.slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 60px 100px;
+  opacity: 0;
+  transform: translateX(40px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  pointer-events: none;
+  text-align: center;
+}
+.slide.active {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: all;
+}
+.slide.exit {
+  opacity: 0;
+  transform: translateX(-40px);
+  pointer-events: none;
+}
+
+/* ── BOTTOM NAV ── */
+#nav {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 100;
+}
+
+.nav-btn {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  border: 1px solid #333;
+  background: #111;
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: border-color 0.2s;
+  line-height: 1;
+}
+.nav-btn:hover, .nav-btn.active-btn { border-color: #c9a227; color: #c9a227; }
+
+#dots { display: flex; align-items: center; gap: 8px; }
+.dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #333;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+.dot.active { background: #c9a227; transform: scale(1.3); }
+
+#hint {
+  position: fixed;
+  bottom: 30px; left: 20px;
+  font-size: 12px;
+  color: #444;
+}
+
+/* ── TYPOGRAPHY ── */
+.pill {
+  display: inline-block;
+  background: #1a1400;
+  border: 1px solid #5a4a00;
+  color: #c9a227;
+  font-size: 13px;
+  padding: 5px 14px;
+  border-radius: 20px;
+  margin-bottom: 24px;
+}
+
+h1 {
+  font-size: clamp(42px, 6vw, 72px);
+  font-weight: 800;
+  line-height: 1.05;
+  color: #fff;
+  margin-bottom: 20px;
+}
+h1 .gold { color: #c9a227; }
+
+h2 {
+  font-size: clamp(32px, 4.5vw, 52px);
+  font-weight: 800;
+  color: #fff;
+  margin-bottom: 10px;
+}
+
+.sub {
+  font-size: 16px;
+  color: #666;
+  margin-bottom: 40px;
+}
+
+.tags {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  font-size: 15px;
+  color: #888;
+  align-items: center;
+}
+.tags .dot-sep { color: #c9a227; font-size: 18px; }
+
+/* ── SUMMARY ── */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  width: 100%;
+  max-width: 880px;
+  margin-bottom: 28px;
+}
+.stat-card {
+  background: #0d0d0d;
+  border: 1px solid #1e1e1e;
+  border-radius: 12px;
+  padding: 24px 20px;
+  text-align: left;
+}
+.stat-icon {
+  width: 36px; height: 36px;
+  background: #1a1400;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 16px;
+}
+.stat-icon svg { width: 18px; height: 18px; stroke: #c9a227; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.stat-val {
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 800;
+  color: #c9a227;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.stat-val.green { color: #4ade80; }
+.stat-label { font-size: 13px; color: #555; }
+
+.summary-cta {
+  display: inline-block;
+  border: 1px solid #c9a227;
+  color: #c9a227;
+  background: #0d0a00;
+  padding: 12px 28px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* ── STEPS (used on both methodology + next steps slides) ── */
+.steps-wrap {
+  width: 100%;
+  max-width: 660px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.step-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #0d0d0d;
+  border: 1px solid #1e1e1e;
+  border-radius: 12px;
+  padding: 16px 20px;
+  text-align: left;
+  transition: border-color 0.2s;
+}
+.step-row:hover { border-color: #3a2e00; }
+.step-num {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  border: 1px solid #c9a227;
+  color: #c9a227;
+  font-size: 12px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.step-icon {
+  width: 34px; height: 34px;
+  background: #1a1400;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.step-body { flex: 1; }
+.step-title { font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 2px; }
+.step-desc { font-size: 13px; color: #555; line-height: 1.5; }
+.step-chevron { color: #333; font-size: 18px; margin-left: 4px; }
+
+/* ── BEFORE / AFTER ── */
+.entry-meta-line { font-size: 14px; color: #666; margin-bottom: 6px; }
+.entry-value-line { font-size: 15px; color: #c9a227; margin-bottom: 28px; }
+
+.ba-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 760px;
+  margin-bottom: 18px;
+}
+.ba-card {
+  flex: 1;
+  background: #0d0d0d;
+  border: 1px solid #1e1e1e;
+  border-radius: 12px;
+  padding: 22px;
+  text-align: left;
+}
+.ba-card.after { border-color: #3a2e00; }
+.ba-tag {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #444;
+  margin-bottom: 14px;
+  text-transform: uppercase;
+}
+.ba-tag.after { color: #c9a227; }
+.ba-field { font-size: 12px; color: #555; margin-bottom: 3px; margin-top: 12px; }
+.ba-code { font-size: 17px; font-weight: 600; color: #fff; font-family: monospace; }
+.ba-rate-bad { font-size: 22px; font-weight: 700; color: #f87171; }
+.ba-rate-good { font-size: 22px; font-weight: 700; color: #4ade80; }
+.ba-paid { font-size: 17px; font-weight: 600; color: #fff; }
+
+.ba-arrow {
+  width: 38px; height: 38px;
+  background: #1a1400;
+  border: 1px solid #5a4a00;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: #c9a227;
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.savings-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #061206;
+  border: 1px solid #1a4a1a;
+  color: #4ade80;
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 18px;
+}
+
+.rationale-label { font-size: 13px; color: #c9a227; font-weight: 600; margin-bottom: 6px; }
+.rationale-text { font-size: 13px; color: #555; max-width: 680px; line-height: 1.7; }
+
+/* ── CALCULATOR ── */
+.calc-card {
+  width: 100%;
+  max-width: 720px;
+  background: #0d0d0d;
+  border: 1px solid #1e1e1e;
+  border-radius: 16px;
+  padding: 32px 36px;
+  text-align: left;
+}
+.calc-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.calc-label { font-size: 14px; color: #888; }
+.calc-val { font-size: 16px; font-weight: 700; color: #fff; }
+.calc-val.gold { color: #c9a227; }
+
+.calc-slider {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #c9a227 25%, #1e1e1e 25%);
+  outline: none;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+.calc-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: #c9a227;
+  border: 2px solid #000;
+  cursor: pointer;
+  box-shadow: 0 0 0 3px rgba(201,162,39,0.2);
+}
+.calc-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #444;
+  margin-bottom: 4px;
+}
+
+.calc-results {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 28px;
+  margin-bottom: 16px;
+}
+.calc-result-box {
+  background: #141414;
+  border: 1px solid #1e1e1e;
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+}
+.calc-result-box.highlight {
+  border-color: #c9a227;
+  background: #0d0a00;
+}
+.calc-result-icon { font-size: 20px; color: #555; margin-bottom: 8px; }
+.calc-result-icon svg { width: 20px; height: 20px; stroke: #555; fill: none; stroke-width: 2; }
+.calc-result-icon.gold svg { stroke: #c9a227; }
+.calc-result-label { font-size: 12px; color: #555; margin-bottom: 8px; }
+.calc-result-label.gold { color: #c9a227; }
+.calc-result-val { font-size: 28px; font-weight: 800; color: #fff; }
+.calc-result-val.gold { color: #c9a227; }
+.calc-note { font-size: 11px; color: #333; text-align: center; }
+
+.icon-wrap {
+  width: 36px; height: 36px;
+  background: #1a1400;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.icon-wrap svg { width: 18px; height: 18px; stroke: #c9a227; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+</head>
+<body>
+
+
+<div id="counter">1 / 7</div>
+
+<div id="deck">
+
+  <!-- 1: COVER -->
+  <div class="slide active" id="slide-1">
+    <div class="pill" contenteditable="true">15-Entry Sample Analysis</div>
+    <h1>HTS Classification<br><span class="gold">Recovery Analysis</span></h1>
+    <div class="tags">
+      <span contenteditable="true">Duty Savings Analysis</span>
+      <span class="dot-sep">•</span>
+      <span contenteditable="true">Mercury Marine</span>
+    </div>
+  </div>
+
+  <!-- 2: SUMMARY -->
+  <div class="slide" id="slide-2">
+    <h2>Summary</h2>
+    <div class="sub">Key findings from our classification audit</div>
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-icon"><i data-lucide="package"></i></div>
+        <div class="stat-val" contenteditable="true">15</div>
+        <div class="stat-label">Entry Packets Audited</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon"><i data-lucide="crosshair"></i></div>
+        <div class="stat-val" contenteditable="true">4</div>
+        <div class="stat-label">Entries with Errors</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon"><i data-lucide="trending-up"></i></div>
+        <div class="stat-val green" contenteditable="true">26.7%</div>
+        <div class="stat-label">Error Rate</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon"><i data-lucide="percent"></i></div>
+        <div class="stat-val" contenteditable="true">$4,484</div>
+        <div class="stat-label">Recoverable Duties</div>
+      </div>
+    </div>
+    <div class="summary-cta" contenteditable="true">3.1% recovery on $144,329 in reviewed duty spend</div>
+  </div>
+
+  <!-- 3: METHODOLOGY -->
+  <div class="slide" id="slide-3">
+    <h2>How It Works</h2>
+    <div class="sub">Three steps, no operational lift required</div>
+    <div class="steps-wrap">
+      <div class="step-row">
+        <div class="step-num">1</div>
+        <div class="icon-wrap"><i data-lucide="folder-open"></i></div>
+        <div class="step-body">
+          <div class="step-title">Data Collection</div>
+          <div class="step-desc" contenteditable="true">We obtain your import entry data and part-level descriptions</div>
+        </div>
+      </div>
+      <div class="step-row">
+        <div class="step-num">2</div>
+        <div class="icon-wrap"><i data-lucide="search"></i></div>
+        <div class="step-body">
+          <div class="step-title">HTS Audit</div>
+          <div class="step-desc" contenteditable="true">Each entry reviewed against HTSUS headings, GRI rules, section notes, and CROSS rulings</div>
+        </div>
+      </div>
+      <div class="step-row">
+        <div class="step-num">3</div>
+        <div class="icon-wrap"><i data-lucide="file-check"></i></div>
+        <div class="step-body">
+          <div class="step-title">CBP Amendment Filing</div>
+          <div class="step-desc" contenteditable="true">We file post-entry amendments within the 300-day lookback window — 50% contingency, no recovery no fee</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4: ENTRY 2 — ECM -->
+  <div class="slide" id="slide-4">
+    <div class="pill">Example</div>
+    <h2 contenteditable="true">ECM 115 SeaPro Engine Control Module</h2>
+    <div class="entry-meta-line" contenteditable="true">Part 8M0168129 · Engine management computer for marine outboard · COO: Mexico</div>
+    <div class="entry-value-line" contenteditable="true">Duties Paid: $33.43</div>
+    <div class="ba-wrap">
+      <div class="ba-card">
+        <div class="ba-tag">BEFORE</div>
+        <div class="ba-field">HTS Code</div>
+        <div class="ba-code" contenteditable="true">8543.70.98.60</div>
+        <div class="ba-field">Duty Rate</div>
+        <div class="ba-rate-bad" contenteditable="true">27.6%</div>
+        <div class="ba-field">Duty Paid</div>
+        <div class="ba-paid" contenteditable="true">$33.43</div>
+      </div>
+      <div class="ba-arrow">→</div>
+      <div class="ba-card after">
+        <div class="ba-tag after">AFTER</div>
+        <div class="ba-field">HTS Code</div>
+        <div class="ba-code" contenteditable="true">9032.89.60.85</div>
+        <div class="ba-field">Duty Rate</div>
+        <div class="ba-rate-good" contenteditable="true">0% (USMCA)</div>
+        <div class="ba-field">Duty Paid</div>
+        <div class="ba-paid" contenteditable="true">$0.00</div>
+      </div>
+    </div>
+    <div class="savings-pill">↘ $33.43 savings (100% duty reduction)</div>
+    <div class="rationale-label">Rationale</div>
+    <div class="rationale-text" contenteditable="true">Section XVII Note 2(f) excludes electrical machinery from vessel parts classification. Section XVI Note 2(a) directs it to its own Chapter 85/90 heading. CROSS rulings NY B81443 and NY A80052 classify comparable engine control modules under 9032.89 as automatic regulating instruments.</div>
+  </div>
+
+  <!-- 5: ENTRY 15 — COMPRESSION LIMITER -->
+  <div class="slide" id="slide-5">
+    <div class="pill">Example</div>
+    <h2 contenteditable="true">Compression Limiter</h2>
+    <div class="entry-meta-line" contenteditable="true">Part 8M0088187 · Steel engine component for Mercury Marine outboard motors · COO: Taiwan</div>
+    <div class="entry-value-line" contenteditable="true">Duties Paid: $4,044.24</div>
+    <div class="ba-wrap">
+      <div class="ba-card">
+        <div class="ba-tag">BEFORE</div>
+        <div class="ba-field">HTS Code</div>
+        <div class="ba-code" contenteditable="true">7326.90.86.88</div>
+        <div class="ba-field">Duty Rate</div>
+        <div class="ba-rate-bad" contenteditable="true">22.9%</div>
+        <div class="ba-field">Duty Paid</div>
+        <div class="ba-paid" contenteditable="true">$4,044.24</div>
+      </div>
+      <div class="ba-arrow">→</div>
+      <div class="ba-card after">
+        <div class="ba-tag after">AFTER</div>
+        <div class="ba-field">HTS Code</div>
+        <div class="ba-code" contenteditable="true">8409.99.99.90</div>
+        <div class="ba-field">Duty Rate</div>
+        <div class="ba-rate-good" contenteditable="true">20%</div>
+        <div class="ba-field">Duty Paid</div>
+        <div class="ba-paid" contenteditable="true">$3,532.09</div>
+      </div>
+    </div>
+    <div class="savings-pill">↘ $512.15 savings (2.9% duty reduction)</div>
+    <div class="rationale-label">Rationale</div>
+    <div class="rationale-text" contenteditable="true">Entered as general-use steel articles under Chapter 73. Section XVI Note 2(b) and Section XV Note 2 direct classification to heading 8409 — these are not parts of general use. CROSS ruling N201327 confirms comparable engine hardware belongs under 8409.</div>
+  </div>
+
+  <!-- 6: NEXT STEPS -->
+  <div class="slide" id="slide-6">
+    <h2>Next Steps</h2>
+    <div class="sub">Action items to recover your duties</div>
+    <div class="steps-wrap">
+      <div class="step-row">
+        <div class="step-num">1</div>
+        <div class="icon-wrap"><i data-lucide="bar-chart-2"></i></div>
+        <div class="step-body">
+          <div class="step-title">Entry volume vs. duties paid comparison</div>
+          <div class="step-desc">Analyze the relationship between entry volumes and duties paid across all products</div>
+        </div>
+        <div class="step-chevron">›</div>
+      </div>
+      <div class="step-row">
+        <div class="step-num">2</div>
+        <div class="icon-wrap"><i data-lucide="search"></i></div>
+        <div class="step-body">
+          <div class="step-title">Audit all entries</div>
+          <div class="step-desc">Conduct comprehensive audit of all product entries for classification accuracy</div>
+        </div>
+        <div class="step-chevron">›</div>
+      </div>
+      <div class="step-row">
+        <div class="step-num">3</div>
+        <div class="icon-wrap"><i data-lucide="file-text"></i></div>
+        <div class="step-body">
+          <div class="step-title">Approve and File PSCs</div>
+          <div class="step-desc">Process Prior Disclosure filings for identified misclassifications</div>
+        </div>
+        <div class="step-chevron">›</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7: REFUND POTENTIAL CALCULATOR -->
+  <div class="slide" id="slide-7">
+    <h2 style="display:flex;align-items:center;gap:12px;justify-content:center;">
+      <i data-lucide="calculator" style="width:36px;height:36px;stroke:#c9a227;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"></i>
+      Your Refund Potential
+    </h2>
+    <div class="sub">Estimate your annual refund based on duty spend</div>
+    <div class="calc-card">
+      <div class="calc-row">
+        <span class="calc-label">Annual Duties Paid</span>
+        <span class="calc-val" id="duty-display">$500M</span>
+      </div>
+      <input type="range" class="calc-slider" id="duty-slider" min="0" max="1000000" step="1000" value="500000">
+      <div class="calc-ticks"><span>$0</span><span>$250M</span><span>$500M</span><span>$1B</span></div>
+
+      <div class="calc-row" style="margin-top:24px;">
+        <span class="calc-label">Estimated Savings Rate</span>
+        <span class="calc-val gold" id="rate-display">3.1%</span>
+      </div>
+      <input type="range" class="calc-slider" id="rate-slider" min="1" max="20" step="0.1" value="3.1">
+      <div class="calc-ticks"><span>1%</span><span>5%</span><span>10%</span><span>20%</span></div>
+
+      <div class="calc-results" style="grid-template-columns:1fr;">
+        <div class="calc-result-box highlight">
+          <div class="calc-result-icon gold"><i data-lucide="dollar-sign"></i></div>
+          <div class="calc-result-label gold">Refund Potential</div>
+          <div class="calc-result-val gold" id="refund-val">$15.5M</div>
+        </div>
+      </div>
+      <div class="calc-note">Default 3.1% based on Mercury Marine sample · 50% contingency fee applies to recovered amount</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- NAV -->
+<div id="nav">
+  <button class="nav-btn" id="prev">‹</button>
+  <div id="dots"></div>
+  <button class="nav-btn active-btn" id="next">›</button>
+</div>
+<div id="hint">Use arrow keys or spacebar</div>
+
+<script>
+  const TOTAL = 7;
+  let current = 1, transitioning = false;
+  const counterEl = document.getElementById('counter');
+  const dotsEl = document.getElementById('dots');
+
+  for (let i = 1; i <= TOTAL; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 1 ? ' active' : '');
+    d.addEventListener('click', () => goTo(i));
+    dotsEl.appendChild(d);
+  }
+
+  function goTo(n) {
+    if (n === current || transitioning || n < 1 || n > TOTAL) return;
+    transitioning = true;
+    const from = document.getElementById('slide-' + current);
+    const to = document.getElementById('slide-' + n);
+    from.classList.remove('active'); from.classList.add('exit');
+    to.classList.add('active');
+    setTimeout(() => { from.classList.remove('exit'); transitioning = false; }, 360);
+    current = n;
+    counterEl.textContent = current + ' / ' + TOTAL;
+    document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i + 1 === current));
+  }
+
+  document.getElementById('prev').addEventListener('click', () => goTo(current - 1));
+  document.getElementById('next').addEventListener('click', () => goTo(current + 1));
+  document.addEventListener('keydown', e => {
+    if (e.target.isContentEditable) return;
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goTo(current + 1); }
+    if (e.key === 'ArrowLeft') goTo(current - 1);
+  });
+
+  let tx = null;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (tx === null) return;
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) goTo(current + (dx < 0 ? 1 : -1));
+    tx = null;
+  });
+
+  lucide.createIcons();
+
+  // Calculator
+  function fmt(n) {
+    if (n >= 1000000000) return '$' + (n/1000000000).toFixed(2) + 'B';
+    if (n >= 1000000) return '$' + (n/1000000).toFixed(1) + 'M';
+    if (n >= 1000) return '$' + (n/1000).toFixed(0) + 'K';
+    return '$' + n.toFixed(0);
+  }
+
+  function updateCalc() {
+    const dutiesPaid = parseFloat(document.getElementById('duty-slider').value) * 1000;
+    const rate = parseFloat(document.getElementById('rate-slider').value);
+    const refund = dutiesPaid * (rate / 100);
+    document.getElementById('duty-display').textContent = fmt(dutiesPaid);
+    document.getElementById('rate-display').textContent = rate.toFixed(1) + '%';
+    document.getElementById('refund-val').textContent = fmt(refund);
+    const ds = document.getElementById('duty-slider');
+    const rs = document.getElementById('rate-slider');
+    ds.style.background = `linear-gradient(to right, #c9a227 ${(ds.value/ds.max)*100}%, #1e1e1e ${(ds.value/ds.max)*100}%)`;
+    rs.style.background = `linear-gradient(to right, #c9a227 ${((rs.value-rs.min)/(rs.max-rs.min))*100}%, #1e1e1e ${((rs.value-rs.min)/(rs.max-rs.min))*100}%)`;
+  }
+
+  document.getElementById('duty-slider').addEventListener('input', updateCalc);
+  document.getElementById('rate-slider').addEventListener('input', updateCalc);
+  updateCalc();
+</script>
+</body>
+</html>
